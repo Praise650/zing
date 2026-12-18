@@ -163,7 +163,7 @@ void main() {
     expect(find.text('Quiz complete'), findsOneWidget);
     expect(find.text('2/3'), findsOneWidget);
     expect(find.text('67% correct'), findsOneWidget);
-    expect(find.text('Review 1 missed questions'), findsOneWidget);
+    expect(find.text('Review 1 missed question'), findsOneWidget);
     expect(find.text('Correct'), findsOneWidget);
     expect(find.text('Missed'), findsOneWidget);
     expect(find.text('Questions'), findsOneWidget);

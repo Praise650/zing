@@ -9,6 +9,8 @@ import '../../../core/utilities/formatters.dart';
 import '../../../core/widgets/zing_button.dart';
 import '../../../core/widgets/zing_card.dart';
 import '../../../core/widgets/zing_icon_button.dart';
+import '../../authentication/presentation/session_cubit.dart';
+import '../domain/quiz_question.dart';
 import 'quiz_cubit.dart';
 
 void _leave(BuildContext context) =>
@@ -245,6 +247,16 @@ class _QuizResult extends StatelessWidget {
     final cubit = context.read<QuizCubit>();
     final s = context.watch<QuizCubit>().state;
     final total = s.questions.length;
+    final session = context.watch<SessionCubit>().state;
+    final praise = s.scorePercent >= 80
+        ? 'Great work'
+        : s.scorePercent >= 50
+        ? 'Good effort'
+        : 'Keep practising';
+    final missed = [
+      for (var i = 0; i < s.answers.length; i++)
+        if (s.answers[i] != s.questions[i].correctOptionIndex) s.questions[i],
+    ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       child: Column(
@@ -295,7 +307,9 @@ class _QuizResult extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'Great work, Alex',
+                  session.name.isEmpty
+                      ? praise
+                      : '$praise, ${session.firstName}',
                   style: context.text.titleLarge?.copyWith(fontSize: 20),
                 ),
                 const SizedBox(height: 4),
@@ -335,25 +349,30 @@ class _QuizResult extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          ZingCard(
-            radius: AppRadius.tileAll,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Review ${s.missedCount} missed questions',
-                    style: context.text.bodyMedium,
+          if (missed.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            ZingCard(
+              radius: AppRadius.tileAll,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              onTap: () => _showMissed(context, missed),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      missed.length == 1
+                          ? 'Review 1 missed question'
+                          : 'Review ${missed.length} missed questions',
+                      style: context.text.bodyMedium,
+                    ),
                   ),
-                ),
-                Text(
-                  'View',
-                  style: context.text.labelMedium?.copyWith(color: c.primary),
-                ),
-              ],
+                  Text(
+                    'View',
+                    style: context.text.labelMedium?.copyWith(color: c.primary),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
           const Spacer(),
           ZingButton(label: 'Retake quiz', onPressed: cubit.retake),
           const SizedBox(height: 10),
@@ -368,6 +387,34 @@ class _QuizResult extends StatelessWidget {
     );
   }
 }
+
+void _showMissed(BuildContext context, List<QuizQuestion> missed) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          children: [
+            for (final q in missed) ...[
+              Text(q.question, style: sheet.text.titleSmall),
+              const SizedBox(height: 4),
+              Text(
+                'Answer: ${q.options[q.correctOptionIndex]}',
+                style: sheet.text.bodyMedium?.copyWith(
+                  color: sheet.colors.successText,
+                ),
+              ),
+              if (q.explanation.isNotEmpty)
+                Text(q.explanation, style: sheet.text.bodySmall),
+              const SizedBox(height: 16),
+            ],
+          ],
+        ),
+      ),
+    );
 
 class _Stat extends StatelessWidget {
   const _Stat(this.value, this.label, this.bg, this.fg, this.labelColor);

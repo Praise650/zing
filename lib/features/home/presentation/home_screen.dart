@@ -14,6 +14,7 @@ import '../../authentication/presentation/session_cubit.dart';
 import '../../materials/domain/study_material.dart';
 import '../../materials/presentation/materials_cubit.dart';
 import '../../materials/presentation/material_type_style.dart';
+import '../../progress/presentation/progress_cubit.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, this.userName, DateTime? now}) : _now = now;
@@ -31,11 +32,21 @@ class HomeScreen extends StatelessWidget {
         userName ?? (session.name.isEmpty ? 'there' : session.firstName);
     final initial = userName?.substring(0, 1) ?? session.initial;
     final recent = materials.take(3).toList();
-    final continueMaterial = materials.firstWhere(
-      (m) => m.flashcards.isNotEmpty,
-      orElse: () => materials.first,
-    );
-    final studyId = continueMaterial.id;
+    final progress = context.watch<ProgressCubit>();
+    final log = progress.state;
+    final now = _now ?? progress.now();
+    // The last studied material, else the newest one with a deck.
+    final continueMaterial =
+        materials
+            .where((m) => m.id == log.lastMaterialId && m.flashcards.isNotEmpty)
+            .firstOrNull ??
+        materials.where((m) => m.flashcards.isNotEmpty).firstOrNull;
+    final studyId = continueMaterial?.id ?? materials.firstOrNull?.id;
+    void study(String route) => studyId == null
+        ? context.push('/add-material')
+        : context.push('/$route/$studyId');
+    final month = log.minutesInMonth(now);
+    final average = log.averageQuizPercent;
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/add-material'),
@@ -69,7 +80,7 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const _StreakPill(days: 7),
+                _StreakPill(days: log.currentStreak(now)),
                 const SizedBox(width: 10),
                 Semantics(
                   label: 'Open profile',
@@ -91,17 +102,28 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            const Row(
+            Row(
               spacing: 10,
               children: [
-                _StatTile(value: '12h', label: 'This month'),
-                _StatTile(value: '82%', label: 'Quiz avg'),
-                _StatTile(value: '3', label: 'Due today'),
+                _StatTile(
+                  value: month < 60 ? '${month}m' : '${month ~/ 60}h',
+                  label: 'This month',
+                ),
+                _StatTile(
+                  value: average == null ? '—' : '$average%',
+                  label: 'Quiz avg',
+                ),
+                _StatTile(value: '${log.dueToday(now)}', label: 'Due today'),
               ],
             ),
             const SizedBox(height: 18),
-            _ContinueCard(material: continueMaterial),
-            const SizedBox(height: 18),
+            if (continueMaterial != null) ...[
+              _ContinueCard(
+                material: continueMaterial,
+                reviewed: log.reviewedIn(continueMaterial.id),
+              ),
+              const SizedBox(height: 18),
+            ],
             Row(
               spacing: 10,
               children: [
@@ -110,38 +132,39 @@ class HomeScreen extends StatelessWidget {
                   icon: Icons.auto_awesome,
                   bg: c.primarySurface,
                   fg: c.primary,
-                  onTap: () => context.push('/material/$studyId'),
+                  onTap: () => study('material'),
                 ),
                 _QuickAction(
                   label: 'Flashcards',
                   icon: Icons.style_outlined,
                   bg: c.successSurface,
                   fg: c.success,
-                  onTap: () => context.push('/flashcards/$studyId'),
+                  onTap: () => study('flashcards'),
                 ),
                 _QuickAction(
                   label: 'Quiz',
                   icon: Icons.quiz_outlined,
                   bg: c.warningSurface,
                   fg: c.warningText,
-                  onTap: () => context.push('/quiz/$studyId'),
+                  onTap: () => study('quiz'),
                 ),
               ],
             ),
             const SizedBox(height: 18),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
               children: [
                 Expanded(
                   child: Text('Recent', style: context.text.titleMedium),
                 ),
-                GestureDetector(
-                  onTap: () => context.go('/library'),
-                  child: Text(
-                    'See all',
-                    style: context.text.labelMedium?.copyWith(color: c.primary),
+                TextButton(
+                  onPressed: () => context.go('/library'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.primary,
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    textStyle: context.text.labelMedium,
                   ),
+                  child: const Text('See all'),
                 ),
               ],
             ),
@@ -180,7 +203,7 @@ class _StreakPill extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Text(
-            '$days days',
+            days == 1 ? '1 day' : '$days days',
             style: context.text.labelMedium?.copyWith(
               color: c.warningText,
               fontWeight: FontWeight.w700,
@@ -220,8 +243,9 @@ class _StatTile extends StatelessWidget {
 }
 
 class _ContinueCard extends StatelessWidget {
-  const _ContinueCard({required this.material});
+  const _ContinueCard({required this.material, required this.reviewed});
   final StudyMaterial material;
+  final int reviewed;
 
   @override
   Widget build(BuildContext context) {
@@ -252,12 +276,12 @@ class _ContinueCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            'Flashcards · 14 of 24 done',
+            'Flashcards · $reviewed of ${material.flashcards.length} done',
             style: context.text.bodySmall?.copyWith(color: soft),
           ),
           const SizedBox(height: 14),
           ZingProgressBar(
-            value: 14 / 24,
+            value: (reviewed / material.flashcards.length).clamp(0, 1),
             height: 6,
             track: c.onPrimary.withValues(alpha: .25),
             fill: c.onPrimary,

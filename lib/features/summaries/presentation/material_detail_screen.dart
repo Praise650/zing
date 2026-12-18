@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_radius.dart';
@@ -10,7 +11,11 @@ import '../../../core/widgets/zing_card.dart';
 import '../../../core/widgets/zing_icon_button.dart';
 import '../../../core/widgets/zing_section_label.dart';
 import '../../../core/widgets/zing_segmented.dart';
+import '../../materials/data/material_file_store.dart';
+import '../../materials/domain/study_generator.dart';
 import '../../materials/domain/study_material.dart';
+import '../../materials/presentation/materials_cubit.dart';
+import '../../progress/presentation/progress_cubit.dart';
 
 enum _DetailTab { preview, summary }
 
@@ -26,7 +31,106 @@ class MaterialDetailScreen extends StatefulWidget {
 class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
   _DetailTab _tab = _DetailTab.summary;
 
+  bool _regenerating = false;
+
   StudyMaterial get m => widget.material;
+
+  void _toggleSaved() {
+    context.read<MaterialsCubit>().update(
+      m.copyWith(bookmarked: !m.bookmarked),
+    );
+    _toast(m.bookmarked ? 'Removed from saved' : 'Saved to library');
+  }
+
+  Future<void> _regenerate() async {
+    final materials = context.read<MaterialsCubit>();
+    final progress = context.read<ProgressCubit>();
+    final generator = context.read<StudyGenerator>();
+    final messenger = ScaffoldMessenger.of(context);
+    final id = m.id;
+    void say(String text) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    setState(() => _regenerating = true);
+    say('Regenerating summary…');
+    try {
+      final content = await generator.generate(
+        GenerationRequest(
+          fileName: m.title,
+          type: m.type,
+          text: m.sourceText,
+          filePath: m.sourcePath,
+        ),
+      );
+      // It may have been renamed or deleted while we waited.
+      final current = materials.find(id);
+      if (current == null) return;
+      materials.update(
+        current.copyWith(
+          summaryText: content.summaryText,
+          keyConcepts: content.keyConcepts.isEmpty ? null : content.keyConcepts,
+          takeaways: content.takeaways.isEmpty ? null : content.takeaways,
+          flashcards: content.flashcards.isEmpty ? null : content.flashcards,
+          questions: content.questions.isEmpty ? null : content.questions,
+        ),
+      );
+      if (content.flashcards.isNotEmpty) progress.forget(id);
+      say('Summary updated');
+    } catch (e) {
+      say(
+        e is GenerationException
+            ? e.message
+            : 'Could not regenerate. Try again.',
+      );
+    } finally {
+      if (mounted) setState(() => _regenerating = false);
+    }
+  }
+
+  Future<void> _rename() async {
+    final materials = context.read<MaterialsCubit>();
+    final title = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameDialog(initial: m.title),
+    );
+    final clean = title?.trim() ?? '';
+    final current = materials.find(m.id);
+    if (clean.isNotEmpty && current != null) {
+      materials.update(current.copyWith(title: clean));
+    }
+  }
+
+  Future<void> _delete() async {
+    final materials = context.read<MaterialsCubit>();
+    final progress = context.read<ProgressCubit>();
+    final router = GoRouter.of(context);
+    final files = context.read<MaterialFileStore>();
+    final id = m.id;
+    final sourcePath = m.sourcePath;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Delete material?'),
+        content: Text('"${m.title}" and its cards will be removed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    // Leave first so this screen never rebuilds without its material.
+    router.canPop() ? router.pop() : router.go('/home');
+    materials.remove(id);
+    progress.forget(id);
+    await files.delete(sourcePath);
+  }
 
   void _toast(String message) => ScaffoldMessenger.of(
     context,
@@ -52,7 +156,21 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                         context.canPop() ? context.pop() : context.go('/home'),
                   ),
                   const Spacer(),
-                  Icon(Icons.more_horiz, color: c.textSecondary),
+                  PopupMenuButton<VoidCallback>(
+                    tooltip: 'More options',
+                    icon: Icon(Icons.more_horiz, color: c.textSecondary),
+                    onSelected: (action) => action(),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: _rename,
+                        child: const Text('Rename'),
+                      ),
+                      PopupMenuItem(
+                        value: _delete,
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -95,7 +213,8 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                     child: _tab == _DetailTab.summary
                         ? _SummaryBody(material: m)
                         : Text(
-                            'Original document preview is not available in this prototype.',
+                            m.sourceText ??
+                                'Original document preview is not available in this prototype.',
                             style: t.bodyLarge?.copyWith(
                               color: c.textSecondary,
                             ),
@@ -108,6 +227,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                 spacing: 8,
                 children: [
                   Expanded(
+                    flex: 10,
                     child: ZingButton(
                       label: 'Copy',
                       variant: ZingButtonVariant.outlined,
@@ -121,11 +241,12 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                     ),
                   ),
                   Expanded(
+                    flex: 10,
                     child: ZingButton(
-                      label: 'Save',
+                      label: m.bookmarked ? 'Saved' : 'Save',
                       variant: ZingButtonVariant.outlined,
                       compact: true,
-                      onPressed: () => _toast('Saved to library'),
+                      onPressed: _toggleSaved,
                     ),
                   ),
                   Expanded(
@@ -134,7 +255,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                       label: 'Regenerate',
                       variant: ZingButtonVariant.tonal,
                       compact: true,
-                      onPressed: () => _toast('Regenerating summary…'),
+                      onPressed: _regenerating ? null : _regenerate,
                     ),
                   ),
                 ],
@@ -239,4 +360,42 @@ class _SummaryBody extends StatelessWidget {
       ],
     );
   }
+}
+
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() => Navigator.of(context).pop(_controller.text);
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Rename material'),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      onSubmitted: (_) => _save(),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(onPressed: _save, child: const Text('Rename')),
+    ],
+  );
 }

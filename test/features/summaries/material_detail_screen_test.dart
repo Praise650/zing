@@ -1,7 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zing/features/home/presentation/home_screen.dart';
 
+import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
 
 void main() {
@@ -107,6 +109,75 @@ void main() {
     await tester.pump();
 
     expect(find.text('Regenerating summary…'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('generated from your upload'), findsOneWidget);
+  });
+
+  testWidgets('Save toggles to Saved and back', (tester) async {
+    await open(tester);
+
+    await tester.tap(zingButton('Save'));
+    await tester.pumpAndSettle();
+    expect(zingButton('Saved'), findsOneWidget);
+
+    await tester.tap(zingButton('Saved'));
+    await tester.pumpAndSettle();
+    expect(zingButton('Save'), findsOneWidget);
+  });
+
+  testWidgets('Rename changes the title', (tester) async {
+    await open(tester);
+
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Rename');
+    await tester.enterText(find.byType(TextField), 'Cells');
+    await tester.tap(find.widgetWithText(TextButton, 'Rename'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cells'), findsOneWidget);
+  });
+
+  testWidgets('Delete asks first, then leaves and removes it', (tester) async {
+    await open(tester);
+
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Delete');
+    expect(find.text('Delete material?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('CONTINUE STUDYING'), findsOneWidget);
+    expect(find.text('Cell Biology · Chapter 4'), findsNothing);
+  });
+
+  testWidgets('Delete also removes the stored source file', (tester) async {
+    final files = RecordingFileStore();
+    await pumpZing(tester, location: '/material/cell-biology', files: files);
+
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Delete');
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(files.deleted, hasLength(1));
+  });
+
+  testWidgets('Cancelling Delete keeps the stored source file', (tester) async {
+    final files = RecordingFileStore();
+    await pumpZing(tester, location: '/material/cell-biology', files: files);
+
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Delete');
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(files.deleted, isEmpty);
   });
 
   testWidgets('Flashcards and Quiz open their screens', (tester) async {

@@ -21,10 +21,10 @@ class ZingBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final (bg, fg) = switch (tone) {
-      ZingTone.success => (c.successSurface, c.success),
+      ZingTone.success => (c.successSurface, c.successText),
       ZingTone.warning => (c.warningSurface, c.warningText),
-      ZingTone.error => (c.errorSurface, c.error),
-      ZingTone.info => (c.infoSurface, c.info),
+      ZingTone.error => (c.errorSurface, c.errorText),
+      ZingTone.info => (c.infoSurface, c.infoText),
       ZingTone.brand => (c.primarySurface, c.primaryDark),
     };
     return Container(

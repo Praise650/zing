@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zing/features/materials/data/material_picker.dart';
+import 'package:zing/features/materials/domain/study_generator.dart';
 import 'package:zing/features/home/presentation/home_screen.dart';
 import 'package:zing/features/summaries/presentation/material_detail_screen.dart';
 
+import '../../helpers/fakes.dart';
 import '../../helpers/pump_app.dart';
 
 void main() {
@@ -32,12 +35,54 @@ void main() {
     expect(find.text('Scan with camera'), findsOneWidget);
   });
 
-  testWidgets('Scan with camera says it is coming soon', (tester) async {
+  testWidgets('Scan with camera imports the photo', (tester) async {
     await open(tester);
 
-    await tapText(tester, 'Scan with camera');
+    await tester.tap(find.text('Scan with camera'));
+    await tester.pump();
 
-    expect(find.text('Camera scanning is coming soon.'), findsOneWidget);
+    expect(find.text('whiteboard.jpg'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('an oversized file is rejected', (tester) async {
+    await pumpZing(
+      tester,
+      location: '/add-material',
+      picker: const FakePicker(
+        document: PickedMaterial(
+          name: 'huge.pdf',
+          size: PickedMaterial.maxBytes + 1,
+        ),
+      ),
+    );
+
+    await tester.tap(zingButton('Choose file'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not read this file'), findsOneWidget);
+    expect(find.text('Files must be 50 MB or smaller.'), findsOneWidget);
+    await tester.tap(zingButton('Choose another'));
+    await tester.pumpAndSettle();
+    expect(zingButton('Choose file'), findsOneWidget);
+  });
+
+  testWidgets('a generator failure is shown and can be retried', (
+    tester,
+  ) async {
+    await pumpZing(
+      tester,
+      location: '/add-material',
+      generator: _FailingGenerator(),
+    );
+
+    await tester.tap(zingButton('Choose file'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text('The model is busy.'), findsOneWidget);
+
+    await tester.tap(zingButton('Try again'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.text('The model is busy.'), findsOneWidget);
   });
 
   testWidgets('Back leaves the screen', (tester) async {
@@ -122,11 +167,11 @@ void main() {
     expect(find.text('PDF · Added today'), findsOneWidget);
   });
 
-  testWidgets('Import file imports a named document', (tester) async {
+  testWidgets('Import file imports the picked document', (tester) async {
     await open(tester);
 
     await tapText(tester, 'Import file');
-    expect(find.text('Imported_notes.pdf'), findsOneWidget);
+    expect(find.text('Biology_Ch4.pdf'), findsOneWidget);
     expect(find.text('Uploading'), findsOneWidget);
 
     await elapse(tester, upload);
@@ -212,4 +257,10 @@ void main() {
       expect(find.text('Pasted text · Added today'), findsOneWidget);
     });
   });
+}
+
+class _FailingGenerator implements StudyGenerator {
+  @override
+  Future<GeneratedContent> generate(GenerationRequest request) async =>
+      throw const GenerationException('The model is busy.');
 }

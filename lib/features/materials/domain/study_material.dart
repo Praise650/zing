@@ -21,6 +21,9 @@ class StudyMaterial extends Equatable {
     this.takeaways = const [],
     this.flashcards = const [],
     this.questions = const [],
+    this.sourceText,
+    this.sourcePath,
+    this.bookmarked = false,
   });
 
   factory StudyMaterial.fromJson(Map<String, dynamic> json) {
@@ -41,6 +44,9 @@ class StudyMaterial extends Equatable {
       takeaways: List<String>.from(json['takeaways'] as List? ?? const []),
       flashcards: list('flashcards', Flashcard.fromJson),
       questions: list('questions', QuizQuestion.fromJson),
+      sourceText: json['sourceText'] as String?,
+      sourcePath: json['sourcePath'] as String?,
+      bookmarked: json['bookmarked'] as bool? ?? false,
     );
   }
 
@@ -57,6 +63,9 @@ class StudyMaterial extends Equatable {
     'takeaways': takeaways,
     'flashcards': [for (final f in flashcards) f.toJson()],
     'questions': [for (final q in questions) q.toJson()],
+    'sourceText': sourceText,
+    'sourcePath': sourcePath,
+    'bookmarked': bookmarked,
   };
 
   final String id;
@@ -74,6 +83,37 @@ class StudyMaterial extends Equatable {
   final List<Flashcard> flashcards;
   final List<QuizQuestion> questions;
 
+  /// The original input, kept so the study set can be regenerated.
+  final String? sourceText;
+  final String? sourcePath;
+  final bool bookmarked;
+
+  StudyMaterial copyWith({
+    String? title,
+    bool? bookmarked,
+    String? summaryText,
+    List<String>? keyConcepts,
+    List<String>? takeaways,
+    List<Flashcard>? flashcards,
+    List<QuizQuestion>? questions,
+  }) => StudyMaterial(
+    id: id,
+    title: title ?? this.title,
+    type: type,
+    createdAt: createdAt,
+    lastAccessed: lastAccessed,
+    status: status,
+    meta: meta,
+    summaryText: summaryText ?? this.summaryText,
+    keyConcepts: keyConcepts ?? this.keyConcepts,
+    takeaways: takeaways ?? this.takeaways,
+    flashcards: flashcards ?? this.flashcards,
+    questions: questions ?? this.questions,
+    sourceText: sourceText,
+    sourcePath: sourcePath,
+    bookmarked: bookmarked ?? this.bookmarked,
+  );
+
   bool get hasSummary => summaryText != null && summaryText!.isNotEmpty;
 
   @override
@@ -86,5 +126,12 @@ class StudyMaterial extends Equatable {
     status,
     meta,
     summaryText,
+    keyConcepts,
+    takeaways,
+    flashcards,
+    questions,
+    sourceText,
+    sourcePath,
+    bookmarked,
   ];
 }

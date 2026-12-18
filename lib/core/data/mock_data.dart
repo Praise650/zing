@@ -151,7 +151,4 @@ abstract final class MockData {
 
   static StudyMaterial byId(String id) =>
       materials.firstWhere((m) => m.id == id, orElse: () => materials.first);
-
-  /// Minutes studied Monday to Sunday.
-  static const weeklyMinutes = <int>[35, 50, 20, 60, 45, 90, 30];
 }

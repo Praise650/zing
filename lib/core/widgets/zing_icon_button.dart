@@ -18,18 +18,25 @@ class ZingIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // The circle is 40dp but the touch area is 48dp, the minimum for a tap.
     return Tooltip(
       message: tooltip,
-      child: Material(
-        color: c.surface,
-        shape: CircleBorder(side: BorderSide(color: c.border)),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onPressed,
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(icon, size: 20, color: c.textPrimary),
+      child: InkResponse(
+        onTap: onPressed,
+        radius: 24,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: ShapeDecoration(
+                color: c.surface,
+                shape: CircleBorder(side: BorderSide(color: c.border)),
+              ),
+              child: Icon(icon, size: 20, color: c.textPrimary),
+            ),
           ),
         ),
       ),

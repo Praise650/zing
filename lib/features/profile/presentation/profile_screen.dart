@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/data/mock_data.dart';
 import '../../../core/extensions/build_context_extensions.dart';
 import '../../../core/utilities/validators.dart';
 import '../../../core/widgets/zing_button.dart';
@@ -13,6 +12,7 @@ import '../../../core/widgets/zing_card.dart';
 import '../../../core/widgets/zing_progress_bar.dart';
 import '../../../core/widgets/zing_section_label.dart';
 import '../../../core/widgets/zing_segmented.dart';
+import '../../progress/presentation/progress_cubit.dart';
 import 'theme_cubit.dart';
 
 const _months = [
@@ -87,7 +87,8 @@ class ProfileScreen extends StatelessWidget {
     final t = context.text;
     final session = context.watch<SessionCubit>().state;
     final settings = context.watch<SettingsCubit>().state;
-    final todayMinutes = MockData.weeklyMinutes[DateTime.now().weekday - 1];
+    final progress = context.watch<ProgressCubit>();
+    final todayMinutes = progress.state.minutesOn(progress.now());
     final goalProgress = (todayMinutes / settings.dailyGoalMinutes).clamp(
       0.0,
       1.0,
@@ -134,38 +135,47 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   InkWell(
                     onTap: () => _pickGoal(context),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('Daily study goal', style: t.bodyMedium),
-                        ),
-                        Text(
-                          '${settings.dailyGoalMinutes} min',
-                          style: t.bodyMedium?.copyWith(
-                            color: c.primary,
-                            fontWeight: FontWeight.w700,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Daily study goal',
+                              style: t.bodyMedium,
+                            ),
                           ),
-                        ),
-                      ],
+                          Text(
+                            '${settings.dailyGoalMinutes} min',
+                            style: t.bodyMedium?.copyWith(
+                              color: c.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   ZingProgressBar(value: goalProgress, height: 6),
                   InkWell(
                     onTap: () => _pickExam(context, settings.examTarget),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('Exam target', style: t.bodyMedium),
-                        ),
-                        Text(
-                          settings.examTarget == null
-                              ? 'Set date'
-                              : '${_months[settings.examTarget!.month - 1]} ${settings.examTarget!.day}',
-                          style: t.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text('Exam target', style: t.bodyMedium),
                           ),
-                        ),
-                      ],
+                          Text(
+                            settings.examTarget == null
+                                ? 'Set date'
+                                : '${_months[settings.examTarget!.month - 1]} ${settings.examTarget!.day}',
+                            style: t.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -198,11 +208,12 @@ class ProfileScreen extends StatelessWidget {
             ZingCard(
               child: Row(
                 children: [
-                  Expanded(child: Text('Theme', style: t.bodyMedium)),
+                  Text('Theme', style: t.bodyMedium),
+                  const SizedBox(width: 12),
                   BlocBuilder<ThemeCubit, ThemeMode>(
-                    builder: (context, mode) => Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
+                    builder: (context, mode) => Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
                         child: ZingSegmented<ThemeMode>(
                           options: const {
                             ThemeMode.light: 'Light',
@@ -229,7 +240,7 @@ class ProfileScreen extends StatelessWidget {
                   const Divider(),
                   _Row(
                     'Sign out',
-                    color: c.error,
+                    color: c.errorText,
                     onTap: () {
                       context.read<SessionCubit>().signOut();
                       context.go('/sign-in');
@@ -253,11 +264,14 @@ class _SwitchRow extends StatelessWidget {
   final ValueChanged<bool> onChanged;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(child: Text(label, style: context.text.bodyMedium)),
-      Switch(value: value, onChanged: onChanged),
-    ],
+  // Merged so a screen reader announces the label with the switch.
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Row(
+      children: [
+        Expanded(child: Text(label, style: context.text.bodyMedium)),
+        Switch(value: value, onChanged: onChanged),
+      ],
+    ),
   );
 }
 
@@ -271,8 +285,8 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
     onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: Row(
         children: [
           Expanded(

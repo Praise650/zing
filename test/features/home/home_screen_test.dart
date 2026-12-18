@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:zing/features/home/presentation/home_screen.dart';
 
 import '../../helpers/pump_app.dart';
+import '../../helpers/sample_log.dart';
 
 void main() {
   /// Home with stub destinations so navigation can be asserted by location.
@@ -16,15 +17,14 @@ void main() {
     tester,
     logicalSize: const Size(390, 1100),
     signedInAs: signedInAs,
+    log: sampleLog(),
+    now: () => sampleNow,
     router: GoRouter(
       initialLocation: '/home',
       routes: [
         GoRoute(
           path: '/home',
-          builder: (_, _) => HomeScreen(
-            userName: userName,
-            now: now ?? DateTime(2026, 10, 15, 9),
-          ),
+          builder: (_, _) => HomeScreen(userName: userName, now: now),
         ),
         for (final p in [
           '/add-material',
@@ -40,7 +40,11 @@ void main() {
   );
 
   testWidgets('greets the signed-in user by first name', (tester) async {
-    await open(tester, signedInAs: 'Alex Morgan');
+    await open(
+      tester,
+      signedInAs: 'Alex Morgan',
+      now: DateTime(2026, 10, 15, 9),
+    );
 
     expect(find.text('Good morning'), findsOneWidget);
     expect(find.text('Alex'), findsOneWidget);
@@ -76,7 +80,7 @@ void main() {
     await open(tester);
 
     expect(find.text('7 days'), findsOneWidget);
-    expect(find.text('12h'), findsOneWidget);
+    expect(find.text('5h'), findsOneWidget); // October only
     expect(find.text('This month'), findsOneWidget);
     expect(find.text('82%'), findsOneWidget);
     expect(find.text('Quiz avg'), findsOneWidget);
@@ -90,7 +94,7 @@ void main() {
     await open(tester);
 
     expect(find.text('CONTINUE STUDYING'), findsOneWidget);
-    expect(find.text('Flashcards · 14 of 24 done'), findsOneWidget);
+    expect(find.text('Flashcards · 3 of 4 done'), findsOneWidget);
     // Continue card + the matching recent tile.
     expect(find.text('Cell Biology · Chapter 4'), findsNWidgets(2));
   });

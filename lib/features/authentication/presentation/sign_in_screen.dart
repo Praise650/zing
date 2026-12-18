@@ -72,11 +72,14 @@ class _SignInScreenState extends State<SignInScreen> {
           alignment: Alignment.centerRight,
           child: InkWell(
             onTap: () => context.push('/forgot-password', extra: _email.text),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(
-                'Forgot password?',
-                style: context.text.labelMedium?.copyWith(color: c.primary),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  'Forgot password?',
+                  style: context.text.labelMedium?.copyWith(color: c.primary),
+                ),
               ),
             ),
           ),

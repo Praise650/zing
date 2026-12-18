@@ -4,6 +4,7 @@ import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
+import 'features/notifications/reminder_scheduler.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,5 +15,5 @@ Future<void> main() async {
             (await getApplicationSupportDirectory()).path,
           ),
   );
-  runApp(const ZingApp());
+  runApp(ZingApp(reminders: LocalReminderScheduler()));
 }

@@ -3,10 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zing/features/progress/presentation/progress_screen.dart';
 
 import '../../helpers/pump_app.dart';
+import '../../helpers/sample_log.dart';
 
 void main() {
-  Future<void> open(WidgetTester tester) =>
-      pumpZing(tester, location: '/progress');
+  Future<void> open(WidgetTester tester) => pumpZing(
+    tester,
+    location: '/progress',
+    log: sampleLog(),
+    now: () => sampleNow,
+  );
 
   Finder inProgress(Finder f) => inScreen<ProgressScreen>(f);
 
@@ -61,10 +66,18 @@ void main() {
     expect(bars, contains(closeTo(20 / 90 * 96, .01))); // Wednesday
   });
 
-  testWidgets('lists recent achievements', (tester) async {
+  testWidgets('a new user sees zeros and locked achievements', (tester) async {
+    await pumpZing(tester, location: '/progress');
+
+    expect(find.text('0m'), findsOneWidget);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('0 days'), findsNWidgets(2));
+  });
+
+  testWidgets('lists achievements', (tester) async {
     await open(tester);
 
-    expect(find.text('Recent achievements'), findsOneWidget);
+    expect(find.text('Achievements'), findsOneWidget);
     expect(find.text('7 day streak'), findsOneWidget);
     expect(find.text('100 cards'), findsOneWidget);
     expect(find.text('Quiz 90%+'), findsOneWidget);

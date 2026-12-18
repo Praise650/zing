@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../app/theme/app_radius.dart';
-import '../../../core/data/mock_data.dart';
 import '../../../core/extensions/build_context_extensions.dart';
 import '../../../core/utilities/formatters.dart';
 import '../../../core/widgets/zing_card.dart';
+import 'progress_cubit.dart';
 
 class ProgressScreen extends StatelessWidget {
   const ProgressScreen({super.key});
@@ -13,6 +14,12 @@ class ProgressScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final t = context.text;
+    final progress = context.watch<ProgressCubit>();
+    final log = progress.state;
+    final now = progress.now();
+    final average = log.averageQuizPercent;
+    final longest = log.longestStreak;
+    String days(int n) => n == 1 ? '1 day' : '$n days';
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -25,8 +32,12 @@ class ProgressScreen extends StatelessWidget {
                 spacing: 12,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Metric('Study time', Formatters.studyTime(760)),
-                  _Metric('Avg quiz score', '82%', valueColor: c.success),
+                  _Metric('Study time', Formatters.studyTime(log.totalMinutes)),
+                  _Metric(
+                    'Avg quiz score',
+                    average == null ? '—' : '$average%',
+                    valueColor: c.success,
+                  ),
                 ],
               ),
             ),
@@ -38,12 +49,12 @@ class ProgressScreen extends StatelessWidget {
                 children: [
                   _Metric(
                     'Current streak',
-                    '7 days',
+                    days(log.currentStreak(now)),
                     bg: c.warningSurface,
                     labelColor: c.warningText,
                     valueColor: c.warningText,
                   ),
-                  const _Metric('Longest streak', '21 days'),
+                  _Metric('Longest streak', days(longest)),
                 ],
               ),
             ),
@@ -67,12 +78,12 @@ class ProgressScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  const _WeekChart(minutes: MockData.weeklyMinutes),
+                  _WeekChart(minutes: log.weekMinutes(now)),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            Text('Recent achievements', style: t.titleSmall),
+            Text('Achievements', style: t.titleSmall),
             const SizedBox(height: 14),
             Row(
               spacing: 10,
@@ -82,13 +93,21 @@ class ProgressScreen extends StatelessWidget {
                   '7 day streak',
                   c.warningSurface,
                   c.warning,
+                  earned: longest >= 7,
                 ),
-                _Badge(Icons.style, '100 cards', c.successSurface, c.success),
+                _Badge(
+                  Icons.style,
+                  '100 cards',
+                  c.successSurface,
+                  c.success,
+                  earned: log.cardsReviewed >= 100,
+                ),
                 _Badge(
                   Icons.emoji_events,
                   'Quiz 90%+',
                   c.primarySurface,
                   c.primary,
+                  earned: log.bestQuizPercent >= 90,
                 ),
               ],
             ),
@@ -176,9 +195,9 @@ class _WeekChart extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Container(
-                      height: minutes[i] / peak * _maxBar,
+                      height: peak == 0 ? 0 : minutes[i] / peak * _maxBar,
                       decoration: BoxDecoration(
-                        color: minutes[i] == peak
+                        color: minutes[i] == peak && peak > 0
                             ? c.primary
                             : c.primary.withValues(alpha: .35),
                         borderRadius: AppRadius.chipAll,
@@ -204,7 +223,9 @@ class _WeekChart extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.icon, this.label, this.bg, this.fg);
+  const _Badge(this.icon, this.label, this.bg, this.fg, {required this.earned});
+
+  final bool earned;
 
   final IconData icon;
   final String label;
@@ -213,25 +234,30 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-    child: ZingCard(
-      radius: AppRadius.tileAll,
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-            child: Icon(icon, size: 18, color: fg),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: context.text.labelSmall,
-          ),
-        ],
-      ),
+    child: Semantics(
+      label: earned ? 'Earned' : 'Locked',
+      child: Opacity(opacity: earned ? 1 : .4, child: _card(context)),
+    ),
+  );
+
+  Widget _card(BuildContext context) => ZingCard(
+    radius: AppRadius.tileAll,
+    padding: const EdgeInsets.all(12),
+    child: Column(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Icon(icon, size: 18, color: fg),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: context.text.labelSmall,
+        ),
+      ],
     ),
   );
 }

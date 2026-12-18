@@ -35,7 +35,12 @@ class ZingButton extends StatelessWidget {
       ZingButtonVariant.tonal => (c.primarySurface, c.primaryDark, null),
       ZingButtonVariant.outlined => (c.surface, c.textPrimary, c.border),
       ZingButtonVariant.text => (Colors.transparent, c.primary, null),
-      ZingButtonVariant.danger => (c.error, Colors.white, null),
+      // Light: dark red with white text. Dark: bright red with dark text. Both
+      // keep the label at 4.5:1 or better.
+      ZingButtonVariant.danger =>
+        Theme.of(context).brightness == Brightness.dark
+            ? (c.error, c.onPrimary, null)
+            : (c.errorText, Colors.white, null),
     };
     final disabled = !_enabled && !isLoading;
     final background = disabled && variant != ZingButtonVariant.text
@@ -86,12 +91,15 @@ class ZingButton extends StatelessWidget {
         child: InkWell(
           onTap: _enabled ? onPressed : null,
           borderRadius: AppRadius.buttonAll,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 20 : 22,
-              vertical: compact ? 12 : 16,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 20 : 22,
+                vertical: compact ? 12 : 16,
+              ),
+              child: child,
             ),
-            child: child,
           ),
         ),
       ),

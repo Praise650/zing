@@ -22,6 +22,19 @@ class MaterialsCubit extends HydratedCubit<MaterialsState> {
   void add(StudyMaterial material) =>
       emit(MaterialsState([material, ...state.materials]));
 
+  void update(StudyMaterial material) => emit(
+    MaterialsState([
+      for (final m in state.materials) m.id == material.id ? material : m,
+    ]),
+  );
+
+  void remove(String id) => emit(
+    MaterialsState([
+      for (final m in state.materials)
+        if (m.id != id) m,
+    ]),
+  );
+
   StudyMaterial? find(String id) {
     for (final m in state.materials) {
       if (m.id == id) return m;

@@ -52,24 +52,31 @@ class AuthScaffold extends StatelessWidget {
                     const Spacer(),
                     Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
                         child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: onFooterTap,
-                          child: Text.rich(
-                            TextSpan(
-                              text: footerText,
-                              style: context.text.bodyMedium?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                              children: [
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Center(
+                              widthFactor: 1,
+                              child: Text.rich(
                                 TextSpan(
-                                  text: footerAction,
+                                  text: footerText,
                                   style: context.text.bodyMedium?.copyWith(
-                                    color: c.primary,
-                                    fontWeight: FontWeight.w600,
+                                    color: c.textSecondary,
                                   ),
+                                  children: [
+                                    TextSpan(
+                                      text: footerAction,
+                                      style: context.text.bodyMedium?.copyWith(
+                                        color: c.primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),

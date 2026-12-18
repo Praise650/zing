@@ -74,7 +74,7 @@ class _ZingTextFieldState extends State<ZingTextField> {
         Text(
           widget.label,
           style: context.text.labelMedium?.copyWith(
-            color: hasError ? c.error : c.textPrimary,
+            color: hasError ? c.errorText : c.textPrimary,
           ),
         ),
         const SizedBox(height: 6),
@@ -120,12 +120,20 @@ class _ZingTextFieldState extends State<ZingTextField> {
                 GestureDetector(
                   onTap: () => setState(() => _hidden = !_hidden),
                   behavior: HitTestBehavior.opaque,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 14, left: 8),
-                    child: Text(
-                      _hidden ? 'Show' : 'Hide',
-                      style: context.text.labelMedium?.copyWith(
-                        color: c.primary,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: 48,
+                      minWidth: 48,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 14, left: 8),
+                      child: Center(
+                        child: Text(
+                          _hidden ? 'Show' : 'Hide',
+                          style: context.text.labelMedium?.copyWith(
+                            color: c.primary,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -142,7 +150,7 @@ class _ZingTextFieldState extends State<ZingTextField> {
           const SizedBox(height: 6),
           Text(
             widget.errorText!,
-            style: context.text.labelSmall?.copyWith(color: c.error),
+            style: context.text.labelSmall?.copyWith(color: c.errorText),
           ),
         ],
       ],

@@ -10,6 +10,7 @@ import '../../../core/widgets/zing_card.dart';
 import '../../../core/widgets/zing_icon_button.dart';
 import '../../../core/widgets/zing_progress_bar.dart';
 import '../../../core/widgets/zing_text_field.dart';
+import '../data/material_picker.dart';
 import '../domain/study_material.dart';
 import 'import_cubit.dart';
 
@@ -45,9 +46,7 @@ class AddMaterialScreen extends StatelessWidget {
                 if (state.status != ProcessingStatus.idle) {
                   return _ImportStatus(state: state);
                 }
-                return _DropZone(
-                  onChoose: () => cubit.start('Biology_Ch4.pdf'),
-                );
+                return _DropZone(onChoose: () => _chooseFile(context, cubit));
               },
             ),
             const SizedBox(height: 16),
@@ -70,18 +69,14 @@ class AddMaterialScreen extends StatelessWidget {
                     fg: c.success,
                     title: 'Import file',
                     subtitle: 'Drive, iCloud',
-                    onTap: () => cubit.start('Imported_notes.pdf'),
+                    onTap: () => _chooseFile(context, cubit),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
             ZingCard(
-              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Camera scanning is coming soon.'),
-                ),
-              ),
+              onTap: () => _scan(context, cubit),
               child: Row(
                 children: [
                   Container(
@@ -130,6 +125,52 @@ class AddMaterialScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _chooseFile(BuildContext context, ImportCubit cubit) => _import(
+    context,
+    cubit,
+    context.read<MaterialPicker>().pickDocument,
+    StudyMaterialType.pdf,
+    'Could not open the file picker.',
+  );
+
+  Future<void> _scan(BuildContext context, ImportCubit cubit) => _import(
+    context,
+    cubit,
+    context.read<MaterialPicker>().takePhoto,
+    StudyMaterialType.scan,
+    'Could not open the camera.',
+  );
+
+  Future<void> _import(
+    BuildContext context,
+    ImportCubit cubit,
+    Future<PickedMaterial?> Function() pick,
+    StudyMaterialType type,
+    String failure,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final PickedMaterial? picked;
+    try {
+      picked = await pick();
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(failure)));
+      return;
+    }
+    if (picked == null || cubit.isClosed) return;
+    if (picked.tooLarge) {
+      cubit.reject(picked.name, 'Files must be 50 MB or smaller.');
+      return;
+    }
+    cubit.start(
+      picked.name,
+      type: type == StudyMaterialType.pdf && picked.text != null
+          ? StudyMaterialType.note
+          : type,
+      text: picked.text,
+      filePath: picked.path,
     );
   }
 

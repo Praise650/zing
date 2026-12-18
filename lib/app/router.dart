@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -16,7 +16,10 @@ import '../features/materials/presentation/import_cubit.dart';
 import '../features/materials/presentation/materials_cubit.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
+import '../features/materials/domain/study_generator.dart';
 import '../features/progress/presentation/progress_screen.dart';
+import '../features/progress/presentation/study_recorder.dart';
+import '../core/widgets/zing_empty_state.dart';
 import '../features/quizzes/presentation/quiz_cubit.dart';
 import '../features/quizzes/presentation/quiz_screen.dart';
 import '../features/summaries/presentation/material_detail_screen.dart';
@@ -103,39 +106,84 @@ GoRouter createRouter({
     GoRoute(
       path: '/add-material',
       builder: (context, _) => BlocProvider(
-        create: (_) =>
-            ImportCubit(onImported: context.read<MaterialsCubit>().add),
+        create: (context) => ImportCubit(
+          onImported: context.read<MaterialsCubit>().add,
+          generator: context.read<StudyGenerator>(),
+        ),
         child: const AddMaterialScreen(),
       ),
     ),
     GoRoute(
       path: '/material/:id',
-      builder: (context, state) => MaterialDetailScreen(
-        material: _material(context, state.pathParameters['id']!),
-      ),
+      builder: (context, state) {
+        // Watch so renames and regenerated content show immediately.
+        final id = state.pathParameters['id']!;
+        return BlocBuilder<MaterialsCubit, MaterialsState>(
+          builder: (context, _) {
+            final material = _material(context, id);
+            return material == null
+                ? const _NoMaterial()
+                : MaterialDetailScreen(material: material);
+          },
+        );
+      },
     ),
     GoRoute(
       path: '/flashcards/:id',
-      builder: (context, state) => BlocProvider(
-        create: (_) => FlashcardCubit(
-          _material(context, state.pathParameters['id']!).flashcards,
-        ),
-        child: const FlashcardScreen(),
-      ),
+      builder: (context, state) {
+        final material = _material(context, state.pathParameters['id']!);
+        if (material == null || material.flashcards.isEmpty) {
+          return const _NoMaterial();
+        }
+        return BlocProvider(
+          create: (_) => FlashcardCubit(material.flashcards),
+          child: FlashcardRecorder(
+            materialId: material.id,
+            child: const FlashcardScreen(),
+          ),
+        );
+      },
     ),
     GoRoute(
       path: '/quiz/:id',
-      builder: (context, state) => BlocProvider(
-        create: (_) => QuizCubit(
-          _material(context, state.pathParameters['id']!).questions,
-        ),
-        child: const QuizScreen(),
-      ),
+      builder: (context, state) {
+        final material = _material(context, state.pathParameters['id']!);
+        if (material == null || material.questions.isEmpty) {
+          return const _NoMaterial();
+        }
+        return BlocProvider(
+          create: (_) => QuizCubit(material.questions),
+          child: QuizRecorder(
+            materialId: material.id,
+            child: const QuizScreen(),
+          ),
+        );
+      },
     ),
   ],
 );
 
-StudyMaterial _material(BuildContext context, String id) {
+/// Unknown ids fall back to the newest material; null if there is none.
+StudyMaterial? _material(BuildContext context, String id) {
   final cubit = context.read<MaterialsCubit>();
-  return cubit.find(id) ?? cubit.state.materials.first;
+  return cubit.find(id) ?? cubit.state.materials.firstOrNull;
+}
+
+class _NoMaterial extends StatelessWidget {
+  const _NoMaterial();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: ZingEmptyState(
+          icon: Icons.menu_book_outlined,
+          title: 'Nothing to study here',
+          message: 'Add some material to create a study set.',
+          actionLabel: 'Go home',
+          onAction: () => context.go('/home'),
+        ),
+      ),
+    ),
+  );
 }

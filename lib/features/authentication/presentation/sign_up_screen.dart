@@ -116,34 +116,37 @@ class _SignUpScreenState extends State<SignUpScreen> {
         ),
         InkWell(
           onTap: () => setState(() => _agreed = !_agreed),
-          child: Row(
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: _agreed ? c.primary : c.surface,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: _agreed ? c.primary : c.border,
-                    width: 1.5,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: _agreed ? c.primary : c.surface,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: _agreed ? c.primary : c.border,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: _agreed
+                      ? Icon(Icons.check, size: 14, color: c.onPrimary)
+                      : null,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'I agree to the Terms and Privacy Policy',
+                    style: context.text.bodySmall?.copyWith(
+                      color: c.textSecondary,
+                    ),
                   ),
                 ),
-                child: _agreed
-                    ? Icon(Icons.check, size: 14, color: c.onPrimary)
-                    : null,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'I agree to the Terms and Privacy Policy',
-                  style: context.text.bodySmall?.copyWith(
-                    color: c.textSecondary,
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         ZingButton(

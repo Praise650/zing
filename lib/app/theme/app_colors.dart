@@ -64,7 +64,7 @@ class AppColors extends ThemeExtension<AppColors> {
     background: Color(0xFFF8F9FC),
     surface: Color(0xFFFFFFFF),
     textPrimary: Color(0xFF191B2A),
-    textSecondary: Color(0xFF6D7285),
+    textSecondary: Color(0xFF5F6478),
     textDisabled: Color(0xFF9A9FB0),
     border: Color(0xFFE6E8F0),
     success: Color(0xFF159A72),
